@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>肺癌 TNM 期別計算器 (AJCC 第8版)</title>
+    
+    <!-- PWA 相關設定 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#007AFF">
+    <link rel="apple-touch-icon" href="icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            padding: 20px;
+            background-color: #F5F5F7;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 95vh;
+            margin: 0;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            max-width: 550px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        h2 {
+            color: #007AFF;
+            margin-top: 0;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 24px;
+        }
+        label {
+            display: block;
+            margin: 18px 0 8px;
+            font-weight: 600;
+            color: #333;
+        }
+        select {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 10px;
+            border: 1px solid #D2D2D7;
+            font-size: 15px;
+            background-color: #FAFAFC;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+        select:focus {
+            border-color: #007AFF;
+            box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15);
+        }
+        .result-box {
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #E8F0FE;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid #D2E3FC;
+        }
+        .result-title {
+            font-size: 14px;
+            color: #5F6368;
+            margin-bottom: 5px;
+            letter-spacing: 1px;
+        }
+        #result {
+            font-size: 24px;
+            font-weight: bold;
+            color: #1A73E8;
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>肺癌 TNM 期別計算器</h2>
+        
+        <label>T (Primary Tumor 原發腫瘤描述)：</label>
+        <select id="tInput" onchange="updateStage()">
+            <option value="TX">TX (無法評估，或僅痰/支氣管刷洗發現癌細胞)</option>
+            <option value="T0">T0 (無原發腫瘤證據)</option>
+            <option value="Tis">Tis (原位癌 - SCIS 或 AIS)</option>
+            <option value="T1mi">T1mi (微侵犯腺癌，侵犯 ≤5 mm)</option>
+            <option value="T1a">T1a (腫瘤最大徑 ≤1 公分)</option>
+            <option value="T1b">T1b (腫瘤最大徑 >1 公分且 ≤2 公分)</option>
+            <option value="T1c">T1c (腫瘤最大徑 >2 公分且 ≤3 公分)</option>
+            <option value="T2a">T2a (腫瘤最大徑 >3 公分且 ≤4 公分，或侵犯臟層胸膜等)</option>
+            <option value="T2b">T2b (腫瘤最大徑 >4 公分且 ≤5 公分)</option>
+            <option value="T3">T3 (腫瘤最大徑 >5 且 ≤7 公分，或侵犯胸壁/心包膜/同葉有結節等)</option>
+            <option value="T4">T4 (腫瘤最大徑 >7 公分，或侵犯縱膈腔/心臟/大血管/同側不同葉有結節等)</option>
+        </select>
+
+        <label>N (Regional Lymph Node 區域淋巴結轉移情況)：</label>
+        <select id="nInput" onchange="updateStage()">
+            <option value="NX">NX (區域淋巴結無法評估)</option>
+            <option value="N0">N0 (無區域淋巴結轉移)</option>
+            <option value="N1">N1 (同側支氣管周圍、肺門或肺內淋巴結轉移)</option>
+            <option value="N2">N2 (同側縱膈腔或氣管分叉下淋巴結轉移)</option>
+            <option value="N3">N3 (對側縱膈腔/肺門，或同/對側鎖骨上淋巴結轉移)</option>
+        </select>
+
+        <label>M (Distant Metastasis 遠端轉移狀況)：</label>
+        <select id="mInput" onchange="updateStage()">
+            <option value="M0">M0 (無遠端轉移)</option>
+            <option value="M1a">M1a (對側肺葉有腫瘤結節，或胸膜/心包膜結節、惡性胸水/心包膜積水)</option>
+            <option value="M1b">M1b (單一器官單一處胸腔外遠端轉移)</option>
+            <option value="M1c">M1c (單一或多個器官多處胸腔外遠端轉移)</option>
+        </select>
+
+        <div class="result-box">
+            <div class="result-title">判定結果</div>
+            <div id="result">計算中...</div>
+        </div>
+    </div>
+
+    <script>
+        const STAGING_RULES = {
+            "TX-N0-M0": "隱匿性癌 (Occult Carcinoma)",
+            "TIS-N0-M0": "第 0 期 (Stage 0)",
+            "T1MI-N0-M0": "第一期 A1 (Stage IA1)",
+            "T1A-N0-M0": "第一期 A1 (Stage IA1)",
+            "T1B-N0-M0": "第一期 A2 (Stage IA2)",
+            "T1C-N0-M0": "第一期 A3 (Stage IA3)",
+            "T2A-N0-M0": "第一期 B (Stage IB)",
+            "T2B-N0-M0": "第二期 A (Stage IIA)",
+            "T1A-N1-M0": "第二期 B (Stage IIB)",
+            "T1B-N1-M0": "第二期 B (Stage IIB)",
+            "T1C-N1-M0": "第二期 B (Stage IIB)",
+            "T2A-N1-M0": "第二期 B (Stage IIB)",
+            "T2B-N1-M0": "第二期 B (Stage IIB)",
+            "T3-N0-M0": "第二期 B (Stage IIB)",
+            "T1A-N2-M0": "第三期 A (Stage IIIA)",
+            "T1B-N2-M0": "第三期 A (Stage IIIA)",
+            "T1C-N2-M0": "第三期 A (Stage IIIA)",
+            "T2A-N2-M0": "第三期 A (Stage IIIA)",
+            "T2B-N2-M0": "第三期 A (Stage IIIA)",
+            "T3-N1-M0": "第三期 A (Stage IIIA)",
+            "T4-N0-M0": "第三期 A (Stage IIIA)",
+            "T4-N1-M0": "第三期 A (Stage IIIA)",
+            "T1A-N3-M0": "第三期 B (Stage IIIB)",
+            "T1B-N3-M0": "第三期 B (Stage IIIB)",
+            "T1C-N3-M0": "第三期 B (Stage IIIB)",
+            "T2A-N3-M0": "第三期 B (Stage IIIB)",
+            "T2B-N3-M0": "第三期 B (Stage IIIB)",
+            "T3-N2-M0": "第三期 B (Stage IIIB)",
+            "T4-N2-M0": "第三期 B (Stage IIIB)",
+            "T3-N3-M0": "第三期 C (Stage IIIC)",
+            "T4-N3-M0": "第三期 C (Stage IIIC)"
+        };
+
+        function updateStage() {
+            const T = document.getElementById("tInput").value.toUpperCase();
+            const N = document.getElementById("nInput").value.toUpperCase();
+            const M = document.getElementById("mInput").value.toUpperCase();
+
+            let finalStage = "";
+
+            if (M === "M1A" || M === "M1B") {
+                finalStage = "第四期 A (Stage IVA)";
+            } else if (M === "M1C") {
+                finalStage = "第四期 B (Stage IVB)";
+            } else {
+                const lookupKey = `${T}-${N}-${M}`;
+                finalStage = STAGING_RULES[lookupKey] || "未知或臨床罕見組合 (請核對臨床合理性)";
+            }
+
+            document.getElementById("result").innerText = finalStage;
+        }
+
+        window.onload = updateStage;
+
+        // ==========================================
+        // 註冊 Service Worker (確保 PWA 離線可用)
+        // ==========================================
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => console.log('Service Worker 註冊成功！', reg))
+                .catch(err => console.log('Service Worker 註冊失敗：', err));
+        }
+    </script>
+</body>
+</html>
